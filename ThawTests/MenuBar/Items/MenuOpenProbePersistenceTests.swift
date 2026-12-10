@@ -146,6 +146,54 @@ struct MenuOpenProbePersistenceTests {
         #expect(outcome.ignoredPersistentWindowIDs == [50])
     }
 
+    // MARK: Thaw-moved status-item exclusions
+
+    /// A temporarily shown item's own status window is young and on screen, but
+    /// excluding it must keep the probe closed so rehide is not deferred ~30 s.
+    @Test("An excluded window is ignored even when young and under the pointer")
+    func excludedWindowIsIgnoredEvenWhenYoungAndUnderPointer() {
+        let outcome = MenuBarItemManager.classifyMenuWindowCandidates(
+            candidates: [candidate(80)],
+            pointerLocation: CGPoint(x: 50, y: 50),
+            firstSeen: [:],
+            now: start,
+            isFirstProbe: false,
+            threshold: threshold,
+            excludedWindowIDs: [80]
+        )
+        #expect(!outcome.isMenuOpen)
+        #expect(outcome.ignoredPersistentWindowIDs == [80])
+    }
+
+    /// A real popup menu must still block moves when a temp-shown status item
+    /// is also excluded.
+    @Test("A fresh menu alongside an excluded status item still reports open")
+    func freshMenuAlongsideExcludedStatusItemReportsOpen() {
+        let outcome = MenuBarItemManager.classifyMenuWindowCandidates(
+            candidates: [candidate(80), candidate(90, x: 200)],
+            pointerLocation: nil,
+            firstSeen: [:],
+            now: start,
+            isFirstProbe: false,
+            threshold: threshold,
+            excludedWindowIDs: [80]
+        )
+        #expect(outcome.isMenuOpen)
+        #expect(outcome.ignoredPersistentWindowIDs == [80])
+    }
+
+    @Test("MenuOpenProbeExclusions tracks insert and remove")
+    func exclusionsInsertAndRemove() {
+        let exclusions = MenuOpenProbeExclusions()
+        exclusions.insert(42)
+        exclusions.insert(43)
+        #expect(exclusions.windowIDs == [42, 43])
+        exclusions.remove(42)
+        #expect(exclusions.windowIDs == [43])
+        exclusions.removeAll()
+        #expect(exclusions.windowIDs.isEmpty)
+    }
+
     // MARK: Display-sized overlays
 
     private let display = CGRect(x: 0, y: 0, width: 1512, height: 982)

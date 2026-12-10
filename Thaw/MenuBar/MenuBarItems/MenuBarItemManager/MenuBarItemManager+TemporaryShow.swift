@@ -16,6 +16,10 @@ extension MenuBarItemManager {
     final class TemporarilyShownItemContext {
         let tag: MenuBarItemTag
 
+        /// The item's status-window ID at show time, kept directly so probe
+        /// exclusions can always be cleared even when tag.windowID is nil.
+        let windowID: CGWindowID
+
         /// The PID used to match this item back on the bar at rehide time.
         let sourcePID: pid_t
 
@@ -142,6 +146,7 @@ extension MenuBarItemManager {
 
         init(
             tag: MenuBarItemTag,
+            windowID: CGWindowID,
             sourcePID: pid_t,
             interfacePIDs: Set<pid_t>,
             displayID: CGDirectDisplayID,
@@ -150,6 +155,7 @@ extension MenuBarItemManager {
             originalSection: MenuBarSection.Name
         ) {
             self.tag = tag
+            self.windowID = windowID
             self.sourcePID = sourcePID
             self.interfacePIDs = interfacePIDs
             self.displayID = displayID
@@ -559,6 +565,7 @@ extension MenuBarItemManager {
 
         let context = TemporarilyShownItemContext(
             tag: item.tag,
+            windowID: item.windowID,
             sourcePID: item.sourcePID ?? item.ownerPID,
             interfacePIDs: Set([item.ownerPID, item.sourcePID].compactMap(\.self)),
             displayID: resolvedDisplayID,
@@ -567,6 +574,9 @@ extension MenuBarItemManager {
             originalSection: originalSection
         )
         temporarilyShownItemContexts.append(context)
+        // Its status window just appeared on screen and looks like a fresh
+        // menu to the open-menu probe; keep rehide from waiting on itself.
+        excludeFromMenuOpenProbe(item.windowID)
 
         rehideTimer?.invalidate()
         defer {
@@ -788,16 +798,26 @@ extension MenuBarItemManager {
 
         MenuBarItemManager.diagLog.debug("Rehiding temporarily shown items")
 
-        // 30 s watchdog, or the 1 s default fires mid-rehide and flickers the
-        // cursor (#899).
-        MouseHelpers.hideCursor(watchdogTimeout: .seconds(30))
+        // Only hold the cursor across the outer loop when rehiding multiple
+        // items (to prevent per-item flicker). A single-item rehide lets move()
+        // hide the cursor only around its actual pointer events, so menu-open
+        // waits and pre-move window scans never hide the cursor.
+        let ownsBulkCursor = currentContexts.count > 1
+        if ownsBulkCursor {
+            // 30 s watchdog, or the 1 s default fires mid-rehide and flickers
+            // the cursor (#899).
+            MouseHelpers.hideCursor(watchdogTimeout: .seconds(30))
+        }
         defer {
-            MouseHelpers.showCursor()
+            if ownsBulkCursor {
+                MouseHelpers.showCursor()
+            }
         }
 
-        // The outer hide/show owns the cursor, or it flickers per item.
         let wasBulkApplyInProgress = isBulkApplyInProgress
-        isBulkApplyInProgress = true
+        if ownsBulkCursor {
+            isBulkApplyInProgress = true
+        }
         defer {
             isBulkApplyInProgress = wasBulkApplyInProgress
         }
@@ -813,6 +833,7 @@ extension MenuBarItemManager {
                         source process (\(context.sourcePID)) terminated
                         """
                     )
+                    clearMenuOpenProbeExclusion(for: context)
                     // Keep the persisted records for relocatePendingItems.
                     continue
                 }
@@ -828,6 +849,7 @@ extension MenuBarItemManager {
                 if context.notFoundAttempts < 10 {
                     failedContexts.append(context)
                 } else {
+                    clearMenuOpenProbeExclusion(for: context)
                     MenuBarItemManager.diagLog.warning(
                         """
                         Giving up in-memory retry for \(context.tag) after \
@@ -864,11 +886,16 @@ extension MenuBarItemManager {
                     item will remain in visible section until next cache cycle handles pendingRelocations
                     """
                 )
+                // Context is dropped here; clear the probe mark with it.
+                clearMenuOpenProbeExclusion(windowID: item.windowID)
                 // Don't remove pendingRelocations; let relocatePendingItems handle it.
                 continue
             }
 
             do {
+                // Re-assert before move: on multi-display the status window is
+                // still a young menu candidate and must not block this drag.
+                excludeFromMenuOpenProbe(item.windowID)
                 // Rehiding completes the user's reveal, so it is theirs too.
                 try await move(
                     item: item,
@@ -880,6 +907,7 @@ extension MenuBarItemManager {
                 let tagIdentifier = context.tag.tagIdentifier
                 pendingRelocations.removeValue(forKey: tagIdentifier)
                 pendingReturnDestinations.removeValue(forKey: tagIdentifier)
+                clearMenuOpenProbeExclusion(windowID: item.windowID)
             } catch {
                 context.rehideAttempts += 1
                 MenuBarItemManager.diagLog.warning(
@@ -905,6 +933,7 @@ extension MenuBarItemManager {
                         section: context.originalSection
                     )
                     persistPendingRelocations()
+                    clearMenuOpenProbeExclusion(windowID: item.windowID)
                     MenuBarItemManager.diagLog.error(
                         """
                         Giving up rehide for \(item.logString) after \
@@ -988,7 +1017,8 @@ extension MenuBarItemManager {
                 \(tag)
                 """
             )
-            temporarilyShownItemContexts.remove(at: index)
+            let removed = temporarilyShownItemContexts.remove(at: index)
+            clearMenuOpenProbeExclusion(for: removed)
         }
         // The user placed the item explicitly.
         let tagIdentifier = tag.tagIdentifier
@@ -996,5 +1026,25 @@ extension MenuBarItemManager {
             pendingReturnDestinations.removeValue(forKey: tagIdentifier)
             persistPendingRelocations()
         }
+    }
+
+    /// Marks a status-item window so the open-menu probe ignores it, and
+    /// drops any cached probe result that may still say a menu is open.
+    func excludeFromMenuOpenProbe(_ windowID: CGWindowID) {
+        menuOpenProbeExclusions.insert(windowID)
+        menuOpenCheckCachedResult = nil
+        menuOpenCheckCachedAt = nil
+    }
+
+    /// Clears a probe exclusion once Thaw no longer owns that window's
+    /// temporary on-bar presence.
+    func clearMenuOpenProbeExclusion(windowID: CGWindowID) {
+        menuOpenProbeExclusions.remove(windowID)
+    }
+
+    /// Clears the exclusion for a temp-show context using the window ID
+    /// captured at show time.
+    func clearMenuOpenProbeExclusion(for context: TemporarilyShownItemContext) {
+        clearMenuOpenProbeExclusion(windowID: context.windowID)
     }
 }

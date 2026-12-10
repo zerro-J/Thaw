@@ -165,6 +165,8 @@ extension MenuBarItemManager {
         // Old retirements would keep pruning identifiers from the rebuilt layout.
         staleIdentifierLedger.removeAll()
         temporarilyShownItemContexts.removeAll()
+        // Temp-show windows are gone with the contexts; drop their probe marks.
+        menuOpenProbeExclusions.removeAll()
 
         newItemsPlacement = NewItemsPlacement.defaultValue
         Defaults.removeObject(forKey: .newItemsSection)

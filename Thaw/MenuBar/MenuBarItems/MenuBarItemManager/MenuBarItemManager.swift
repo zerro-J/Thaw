@@ -192,6 +192,10 @@ final class MenuBarItemManager {
     /// Contexts for temporarily shown menu bar items.
     var temporarilyShownItemContexts = [TemporarilyShownItemContext]()
 
+    /// Status-item windows Thaw just moved onto the bar. The open-menu probe
+    /// would otherwise treat them as fresh menus and defer rehide.
+    let menuOpenProbeExclusions = MenuOpenProbeExclusions()
+
     /// A timer for rehiding temporarily shown menu bar items.
     var rehideTimer: Timer?
     var rehideCancellable: AnyCancellable?

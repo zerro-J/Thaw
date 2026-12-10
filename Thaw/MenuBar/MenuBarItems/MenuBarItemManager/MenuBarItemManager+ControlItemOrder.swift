@@ -733,6 +733,7 @@ extension MenuBarItemManager {
     /// Updates first-seen tracking and returns whether any candidate is fresh
     /// enough, or under the pointer, to be a real open menu.
     private func applyMenuWindowPersistenceFilter(to candidates: [MenuWindowCandidate]) -> Bool {
+        let excludedWindowIDs = menuOpenProbeExclusions.windowIDs
         let outcome = MenuBarItemManager.classifyMenuWindowCandidates(
             candidates: candidates,
             pointerLocation: CGEvent(source: nil)?.location,
@@ -740,13 +741,19 @@ extension MenuBarItemManager {
             now: .now,
             isFirstProbe: !hasSeededMenuWindowProbe,
             threshold: MenuBarItemManager.menuWindowPersistenceThreshold,
-            displayBounds: NSScreen.screens.map { CGDisplayBounds($0.displayID) }
+            displayBounds: NSScreen.screens.map { CGDisplayBounds($0.displayID) },
+            excludedWindowIDs: excludedWindowIDs
         )
         menuWindowFirstSeen = outcome.updatedFirstSeen
         hasSeededMenuWindowProbe = true
         if !outcome.ignoredPersistentWindowIDs.isEmpty {
             MenuBarItemManager.diagLog.debug(
                 "Menu open check: ignoring \(outcome.ignoredPersistentWindowIDs.count) persistent candidate window(s) \(outcome.ignoredPersistentWindowIDs.sorted())"
+            )
+        }
+        if !excludedWindowIDs.isEmpty {
+            MenuBarItemManager.diagLog.debug(
+                "Menu open check: excluding \(excludedWindowIDs.count) Thaw-moved status item window(s) \(excludedWindowIDs.sorted())"
             )
         }
         MenuBarItemManager.diagLog.debug("Menu open check result: \(outcome.isMenuOpen)")
@@ -760,6 +767,10 @@ extension MenuBarItemManager {
     ///
     /// A display-sized candidate is never a menu. Drop-shelf apps raise a
     /// full-screen drag-catcher during any drag, which always contains the pointer (#899).
+    ///
+    /// `excludedWindowIDs` are status items Thaw just moved onto the bar. Their
+    /// own windows look like fresh menus and must not block the rehide that
+    /// put them there.
     static nonisolated func classifyMenuWindowCandidates(
         candidates: [MenuWindowCandidate],
         pointerLocation: CGPoint?,
@@ -767,7 +778,8 @@ extension MenuBarItemManager {
         now: ContinuousClock.Instant,
         isFirstProbe: Bool,
         threshold: Duration,
-        displayBounds: [CGRect] = []
+        displayBounds: [CGRect] = [],
+        excludedWindowIDs: Set<CGWindowID> = []
     ) -> (
         isMenuOpen: Bool,
         updatedFirstSeen: [CGWindowID: ContinuousClock.Instant],
@@ -785,6 +797,10 @@ extension MenuBarItemManager {
             } else {
                 firstSeenAt = firstSeenForNewWindows
                 updatedFirstSeen[candidate.windowID] = firstSeenAt
+            }
+            guard !excludedWindowIDs.contains(candidate.windowID) else {
+                ignored.insert(candidate.windowID)
+                continue
             }
             guard !Self.isDisplaySizedWindow(candidate.bounds, displayBounds: displayBounds) else {
                 ignored.insert(candidate.windowID)

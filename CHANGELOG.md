@@ -22,6 +22,13 @@ Anything else goes before the first section, or in its own section after
 these four. The website shows each section's name beside its list, and counts
 the items under New and Fixed.
 
+## [Unreleased]
+
+### Fixed
+
+- **Clicking a hidden item in the Thaw Bar no longer fails and hides it again on macOS 15.**
+- **On multi-display Macs, the cursor no longer stays hidden for tens of seconds** when a temporarily shown item is moved back into the hidden section. Thaw no longer treats that item's own status window as an open menu.
+
 ## [2.2.0-rc] - 2026-12-05
 
 **macOS 15 and 26 · Build 66**

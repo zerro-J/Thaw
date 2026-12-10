@@ -609,52 +609,6 @@ extension MenuBarItemManager {
             moveCircuitBreaker.note(.move(identifier: item.uniqueIdentifier))
         }
 
-        // Warp back once after all attempts, not per attempt, or the cursor oscillates.
-        // Saved even when the move doesn't own the cursor: an event posted off
-        // every display still has to be undone (#318).
-        let mouseLocation: CGPoint? = options.hideCursorAcrossAttempts
-            ? try getMouseLocation()
-            : try? getMouseLocation()
-        let cursorTrace = MoveCursorTrace()
-        let cursorOwnershipStartedAt = ContinuousClock.now
-        // The default 1 s watchdog is far too short; a premature fire flashes the
-        // cursor mid-display. See cursorHideWatchdogTimeout.
-        if options.hideCursorAcrossAttempts {
-            let cursorWatchdog = try min(
-                options.watchdogTimeout ?? Self.cursorHideWatchdogTimeout(
-                    maxAttempts: max(1, options.maxMoveAttempts)
-                ),
-                budget.remaining()
-            )
-            MouseHelpers.hideCursor(watchdogTimeout: cursorWatchdog)
-        }
-        defer {
-            if let mouseLocation {
-                let physicalInputOccurred = MouseHelpers.physicalPointerInputOccurred(
-                    since: cursorOwnershipStartedAt
-                )
-                let postedOffDisplay = cursorTrace.postedEventsOffEveryDisplay
-                if MouseHelpers.shouldRestoreSavedCursorPosition(
-                    physicalPointerInputOccurred: physicalInputOccurred,
-                    postedEventsOffEveryDisplay: postedOffDisplay
-                ) {
-                    if postedOffDisplay {
-                        MenuBarItemManager.diagLog.debug(
-                            "move: restoring the cursor that events posted off every display left on a display edge (physical input: \(physicalInputOccurred))"
-                        )
-                    }
-                    MouseHelpers.restoreCursorPosition(to: mouseLocation)
-                } else {
-                    MenuBarItemManager.diagLog.debug(
-                        "move: preserving physical pointer movement made during the transaction"
-                    )
-                }
-            }
-            if options.hideCursorAcrossAttempts {
-                MouseHelpers.showCursor()
-            }
-        }
-
         var policyState = MovePolicy.State(plannedTargetMinX: bufferedEndpoints.target.bounds.minX)
         let configuration = MovePolicy.Configuration(
             maxAttempts: max(1, options.maxMoveAttempts),
@@ -700,21 +654,68 @@ extension MenuBarItemManager {
                     return
                 }
 
-                let outcome = try await postMoveEvents(
-                    item: item,
-                    destination: destination,
-                    on: resolvedDisplayID,
-                    budget: budget,
-                    warpCursorAfter: false,
-                    // A silent unattributable item buys the one press aimed at
-                    // the item itself, which is the only press that reaches it
-                    // (#722). An on-screen destination already forces a real
-                    // drag, so this covers the parked endpoint, where the release
-                    // has to stay on its planned off-screen point.
-                    preferSourceAnchoredTeleport: policyState.revertedRun > 0
-                        || policyState.unattributableSilentRun > 0,
-                    cursorTrace: cursorTrace
-                )
+                // Keep cursor hiding scoped to postMoveEvents so post-release
+                // layout settling and endpoint verification don't hold the
+                // cursor hidden after pointer events have already finished.
+                let outcome: MoveEventsOutcome
+                do {
+                    let mouseLocation: CGPoint? = options.hideCursorAcrossAttempts
+                        ? try getMouseLocation()
+                        : try? getMouseLocation()
+                    let cursorTrace = MoveCursorTrace()
+                    let cursorOwnershipStartedAt = ContinuousClock.now
+                    if options.hideCursorAcrossAttempts {
+                        let cursorWatchdog = try min(
+                            options.watchdogTimeout ?? Self.cursorHideWatchdogTimeout(
+                                maxAttempts: max(1, options.maxMoveAttempts)
+                            ),
+                            budget.remaining()
+                        )
+                        MouseHelpers.hideCursor(watchdogTimeout: cursorWatchdog)
+                    }
+                    defer {
+                        if let mouseLocation {
+                            let physicalInputOccurred = MouseHelpers.physicalPointerInputOccurred(
+                                since: cursorOwnershipStartedAt
+                            )
+                            let postedOffDisplay = cursorTrace.postedEventsOffEveryDisplay
+                            if MouseHelpers.shouldRestoreSavedCursorPosition(
+                                physicalPointerInputOccurred: physicalInputOccurred,
+                                postedEventsOffEveryDisplay: postedOffDisplay
+                            ) {
+                                if postedOffDisplay {
+                                    MenuBarItemManager.diagLog.debug(
+                                        "move: restoring the cursor that events posted off every display left on a display edge (physical input: \(physicalInputOccurred))"
+                                    )
+                                }
+                                MouseHelpers.restoreCursorPosition(to: mouseLocation)
+                            } else {
+                                MenuBarItemManager.diagLog.debug(
+                                    "move: preserving physical pointer movement made during the transaction"
+                                )
+                            }
+                        }
+                        if options.hideCursorAcrossAttempts {
+                            MouseHelpers.showCursor()
+                        }
+                    }
+
+                    outcome = try await postMoveEvents(
+                        item: item,
+                        destination: destination,
+                        on: resolvedDisplayID,
+                        budget: budget,
+                        warpCursorAfter: false,
+                        // A silent unattributable item buys the one press aimed at
+                        // the item itself, which is the only press that reaches it
+                        // (#722). An on-screen destination already forces a real
+                        // drag, so this covers the parked endpoint, where the release
+                        // has to stay on its planned off-screen point.
+                        preferSourceAnchoredTeleport: policyState.revertedRun > 0
+                            || policyState.unattributableSilentRun > 0,
+                        cursorTrace: cursorTrace
+                    )
+                }
                 attemptStrategy = outcome.strategy
                 try await waitForLayoutToSettle(
                     item: item,
