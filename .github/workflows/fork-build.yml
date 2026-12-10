@@ -1,6 +1,13 @@
 name: Fork Build
 
+# Runs from the branch that contains this file. GitHub only lists workflows
+# triggered by push on non-default branches, so the push trigger is what makes
+# this run from fix/macos15-stale-destination. Limited to this branch so pushes
+# to other branches do not start macOS builds.
 on:
+  push:
+    branches:
+      - fix/macos15-stale-destination
   workflow_dispatch:
 
 permissions:
