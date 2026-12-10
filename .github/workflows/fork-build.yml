@@ -1,0 +1,42 @@
+name: Fork Build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select latest Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest
+
+      - name: Build unsigned Release app
+        run: |
+          xcodebuild build \
+            -project Thaw.xcodeproj \
+            -scheme Thaw \
+            -configuration Release \
+            -derivedDataPath build \
+            -destination 'platform=macOS' \
+            CODE_SIGN_IDENTITY="-" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=YES
+
+      - name: Package Thaw.zip
+        run: |
+          cd build/Build/Products/Release
+          ditto -c -k --sequesterRsrc --keepParent Thaw.app "${GITHUB_WORKSPACE}/Thaw-macos15-fix.zip"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Thaw-macos15-fix
+          path: Thaw-macos15-fix.zip
+          retention-days: 7

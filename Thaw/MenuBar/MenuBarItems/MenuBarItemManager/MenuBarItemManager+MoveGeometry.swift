@@ -465,11 +465,16 @@ extension MenuBarItemManager {
     }
 
     /// Tells a parked item apart from a window on a display to the left.
+    ///
+    /// Pass validateSource as false after an off-screen teleport press before
+    /// macOS 26, because the held source window is clamped to a display corner
+    /// until release while the target edge still needs validation.
     func validateMoveEndpointGeometry(
         item: MenuBarItem,
         target: MenuBarItem,
         snapshot: [MenuBarItem],
-        on displayID: CGDirectDisplayID
+        on displayID: CGDirectDisplayID,
+        validateSource: Bool = true
     ) throws -> (source: MoveEndpointDisposition, target: MoveEndpointDisposition) {
         let selectedBounds = CGDisplayBounds(displayID)
         let displays = NSScreen.screens.map {
@@ -509,7 +514,10 @@ extension MenuBarItemManager {
                 throw EventError.staleDestination(item)
             }
         }
-        return try (disposition(for: item), disposition(for: target))
+        let sourceDisposition: MoveEndpointDisposition = validateSource
+            ? try disposition(for: item)
+            : .selectedDisplay
+        return try (sourceDisposition, disposition(for: target))
     }
 
     func transportDecision(
