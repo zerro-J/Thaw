@@ -24,10 +24,21 @@ the items under New and Fixed.
 
 ## [Unreleased]
 
+## [2.2.0-rc.zerro.1] - 2026-12-11
+
+**macOS 15 · Build 67**
+
+Unofficial fork build on top of 2.2.0-rc. Your settings carry over.
+
 ### Fixed
 
-- **Clicking a hidden item in the Thaw Bar no longer fails and hides it again on macOS 15.**
-- **On multi-display Macs, the cursor no longer stays hidden for tens of seconds** when a temporarily shown item is moved back into the hidden section. Thaw no longer treats that item's own status window as an open menu.
+- **Clicking a hidden item in the Thaw Bar no longer fails and hides it again on macOS 15.** Thaw skips the source geometry check while an item is held off-screen on macOS versions before macOS 26, so moves no longer fail with a false `staleDestination`.
+- **Temporarily shown items are no longer stuck waiting to rehide** after you close their menu. Thaw excludes status item windows it moved into view from the open-menu probe, so a false "menu still open" result no longer blocks rehide. That false-positive wait drops from up to **30 s** to **0 s**.
+- **On multi-display Macs, rehide no longer waits an extra 10–30 seconds** after you close a menu. Secondary-display status item mirrors are ignored by the open-menu probe, so the extra wait drops from **10–30 s** to **0 s**.
+
+### Changed
+
+- **Single-item rehide hides the cursor for a shorter window.** Layout settling and endpoint checks no longer keep the cursor hidden; only the move-event stretch does. Cursor hide duration drops from about **150–200 ms** to about **40–75 ms**.
 
 ## [2.2.0-rc] - 2026-12-05
 
