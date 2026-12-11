@@ -194,6 +194,56 @@ struct MenuOpenProbePersistenceTests {
         #expect(exclusions.windowIDs.isEmpty)
     }
 
+    // MARK: Secondary-display status-item mirrors
+
+    /// macOS mirrors status items onto secondary displays with separate window
+    /// IDs inside that display's top menu bar strip; those are never menus.
+    @Test("A status-item window in a secondary display's menu bar strip is ignored")
+    func secondaryDisplayMenuBarStripItemIsIgnored() {
+        let secondaryDisplay = CGRect(x: 0, y: -1080, width: 1920, height: 1080)
+        let mirrorItem = MenuBarItemManager.MenuWindowCandidate(
+            windowID: 2241,
+            bounds: CGRect(x: 1439, y: -1080, width: 32, height: 24)
+        )
+        let outcome = MenuBarItemManager.classifyMenuWindowCandidates(
+            candidates: [mirrorItem],
+            pointerLocation: CGPoint(x: 1450, y: -1070),
+            firstSeen: [:],
+            now: start,
+            isFirstProbe: false,
+            threshold: threshold,
+            displayBounds: [display, secondaryDisplay]
+        )
+        #expect(!outcome.isMenuOpen)
+        #expect(outcome.ignoredPersistentWindowIDs == [2241])
+    }
+
+    /// A popup menu opening below a secondary display's menu bar must still
+    /// report open even when a mirror status item sits above it.
+    @Test("A real popup below a secondary menu bar still reports open")
+    func popupBelowSecondaryMenuBarReportsOpen() {
+        let secondaryDisplay = CGRect(x: 0, y: -1080, width: 1920, height: 1080)
+        let mirrorItem = MenuBarItemManager.MenuWindowCandidate(
+            windowID: 2241,
+            bounds: CGRect(x: 1439, y: -1080, width: 32, height: 24)
+        )
+        let popupMenu = MenuBarItemManager.MenuWindowCandidate(
+            windowID: 2300,
+            bounds: CGRect(x: 1400, y: -1056, width: 220, height: 180)
+        )
+        let outcome = MenuBarItemManager.classifyMenuWindowCandidates(
+            candidates: [mirrorItem, popupMenu],
+            pointerLocation: nil,
+            firstSeen: [:],
+            now: start,
+            isFirstProbe: false,
+            threshold: threshold,
+            displayBounds: [display, secondaryDisplay]
+        )
+        #expect(outcome.isMenuOpen)
+        #expect(outcome.ignoredPersistentWindowIDs == [2241])
+    }
+
     // MARK: Display-sized overlays
 
     private let display = CGRect(x: 0, y: 0, width: 1512, height: 982)

@@ -806,6 +806,10 @@ extension MenuBarItemManager {
                 ignored.insert(candidate.windowID)
                 continue
             }
+            guard !Self.isMenuBarStripWindow(candidate.bounds, displayBounds: displayBounds) else {
+                ignored.insert(candidate.windowID)
+                continue
+            }
             let isYoung = firstSeenAt.duration(to: now) < threshold
             let isUnderPointer = pointerLocation.map(candidate.bounds.contains) ?? false
             if isYoung || isUnderPointer {
@@ -829,6 +833,25 @@ extension MenuBarItemManager {
             !display.isEmpty
                 && display.intersects(bounds)
                 && bounds.width * bounds.height >= display.width * display.height * 0.5
+        }
+    }
+
+    /// Whether a window sits entirely inside a display's top menu bar strip.
+    ///
+    /// On multi-display setups, macOS mirrors status items onto secondary
+    /// displays with separate window IDs (for example 32x24 at y = -1080).
+    /// Those mirror windows are status items, never popup menus, and must not
+    /// trigger the open-menu probe while a temporarily shown item is rehiding.
+    static nonisolated func isMenuBarStripWindow(_ bounds: CGRect, displayBounds: [CGRect]) -> Bool {
+        guard !bounds.isEmpty, bounds.height <= maxMenuBarItemHeight else {
+            return false
+        }
+        return displayBounds.contains { display in
+            !display.isEmpty
+                && bounds.maxX > display.minX
+                && bounds.minX < display.maxX
+                && bounds.minY >= display.minY
+                && bounds.maxY <= display.minY + maxMenuBarItemHeight
         }
     }
 
