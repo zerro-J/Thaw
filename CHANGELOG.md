@@ -24,6 +24,16 @@ the items under New and Fixed.
 
 ## [Unreleased]
 
+## [2.2.0-rc.zerro.2] - 2026-12-13
+
+**macOS 15 · Build 68**
+
+Unofficial fork build on top of 2.2.0-rc.zerro.1. Your settings carry over.
+
+### Changed
+
+- **Updated Crowdin translations** for existing UI strings (including Czech, Indonesian, Japanese, Dutch, Brazilian Portuguese, Ukrainian, Vietnamese, and more) in `Localizable.xcstrings`.
+
 ## [2.2.0-rc.zerro.1] - 2026-12-11
 
 **macOS 15 · Build 67**
