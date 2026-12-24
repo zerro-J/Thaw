@@ -24,6 +24,21 @@ the items under New and Fixed.
 
 ## [Unreleased]
 
+## [2.2.0-rc.zerro.3] - 2026-12-24
+
+**macOS 15 · Build 69**
+
+Unofficial fork build on top of 2.2.0-rc.zerro.2. Your settings carry over.
+
+### Fixed
+
+- **Double-clicking empty menu bar space shows Always Hidden items while Hidden ones are already open,** instead of closing them and bringing the app's menus back. Ported from upstream [#1985](https://github.com/thaw-app/Thaw/pull/1985).
+
+### Known issues
+
+- **The items disappear for a moment between the two clicks** of that double-click.
+- **A quick second click in the same spot after closing the Hidden section** counts as a double-click and shows everything.
+
 ## [2.2.0-rc.zerro.2] - 2026-12-13
 
 **macOS 15 · Build 68**
