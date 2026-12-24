@@ -30,6 +30,10 @@ the items under New and Fixed.
 
 Unofficial fork build on top of 2.2.0-rc.zerro.2. Your settings carry over.
 
+### Changed
+
+- **Updated Crowdin translations** from upstream `legacy/thaw-2`, filling in most remaining locales and adding missing Simplified Chinese strings such as “始终显示在菜单栏” and “显示隐藏的项目”.
+
 ### Fixed
 
 - **Double-clicking empty menu bar space shows Always Hidden items while Hidden ones are already open,** instead of closing them and bringing the app's menus back. Ported from upstream [#1985](https://github.com/thaw-app/Thaw/pull/1985).
