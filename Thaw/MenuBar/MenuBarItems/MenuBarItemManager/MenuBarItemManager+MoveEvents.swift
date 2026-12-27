@@ -436,21 +436,18 @@ extension MenuBarItemManager {
                     )
                 }
 
-                // The press can reflow the target edge. Before macOS 26 an
-                // off-screen press clamps the held source window to a display
-                // corner until release, so only validate the target there.
+                // The press can reflow the target edge.
                 let releaseEndpoints = try await resolveCurrentMoveEndpoints(
                     source: item,
                     destination: destination.targetItem,
                     on: displayID
                 )
-                let pressedOffscreen = Self.teleportPressesOffscreen && strategy != .sourceAnchoredTeleport
                 _ = try validateMoveEndpointGeometry(
                     item: releaseEndpoints.source,
                     target: releaseEndpoints.target,
                     snapshot: releaseEndpoints.snapshot,
                     on: displayID,
-                    validateSource: !pressedOffscreen
+                    sourceHeldByPressAt: eventLocations.press
                 )
                 let releaseDestination = releaseEndpoints.destination(matching: destination)
                 let releasePoints = getTargetPoints(
