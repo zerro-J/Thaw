@@ -24,6 +24,21 @@ the items under New and Fixed.
 
 ## [Unreleased]
 
+## [2.2.0-rc.zerro.4] - 2026-12-27
+
+**macOS 15 · Build 70**
+
+Unofficial fork build on top of 2.2.0-rc.zerro.3. Your settings carry over.
+
+### Changed
+
+- **Clicking a hidden item in the Thaw Bar on macOS 15 now uses upstream's fix** in place of this fork's own fix from 2.2.0-rc.zerro.1. Ported from upstream [#2037](https://github.com/thaw-app/Thaw/pull/2037).
+
+### Fixed
+
+- **Thaw no longer takes the pointer to move the Clock** when it mistakes it for another app's item, which always ended with a message that the app took too long. Ported from upstream [#2007](https://github.com/thaw-app/Thaw/pull/2007).
+- **Thaw waits for an app to finish going full screen before it captures the menu bar.** Capturing during the change could light the screen recording dot. Ported from upstream [#2046](https://github.com/thaw-app/Thaw/pull/2046).
+
 ## [2.2.0-rc.zerro.3] - 2026-12-24
 
 **macOS 15 · Build 69**
